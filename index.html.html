@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pictoamigos - Búsqueda y Filtros</title>
+  <style>
+    body {
+      font-family: "Poppins", sans-serif;
+      margin: 0;
+      background: #fef9ff;
+      color: #222;
+    }
+
+    header {
+      background: linear-gradient(90deg, #ff6fb5, #ffbb55, #81e6d9);
+      color: white;
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+
+    /* ===== BUSCADOR COLORIDO ===== */
+    .search-bar {
+      display: flex;
+      align-items: center;
+      background: white;
+      border-radius: 50px;
+      padding: 0.8rem 1.2rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+      margin-bottom: 1.5rem;
+      border: 3px solid #ff6fb5;
+      transition: 0.3s;
+    }
+
+    .search-bar:focus-within {
+      border-color: #4cd4a9;
+      box-shadow: 0 0 10px rgba(72, 187, 120, 0.4);
+    }
+
+    .search-bar input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      padding: 0.6rem;
+    }
+
+    .search-bar button {
+      background: #4cd4a9;
+      border: none;
+      color: white;
+      border-radius: 30px;
+      padding: 0.6rem 1.2rem;
+      cursor: pointer;
+      transition: 0.3s;
+      font-weight: 600;
+    }
+
+    .search-bar button:hover {
+      background: #38b2ac;
+    }
+
+    /* AUTOCOMPLETADO */
+    .suggestions {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+      position: absolute;
+      width: calc(100% - 2rem);
+      z-index: 10;
+      margin-top: 0.2rem;
+    }
+
+    .suggestion {
+      padding: 0.6rem 1rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .suggestion:hover {
+      background: #ffe4ec;
+    }
+
+    /* ===== FILTROS ===== */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .filter-group {
+      background: white;
+      border-radius: 15px;
+      padding: 1rem;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+      flex: 1 1 250px;
+      border-top: 5px solid #ff6fb5;
+    }
+
+    .filter-group h3 {
+      margin-top: 0;
+      color: #e11d48;
+      font-size: 1.1rem;
+    }
+
+    .filter-group label {
+      display: block;
+      margin-top: 0.5rem;
+      cursor: pointer;
+    }
+
+    .filter-group input[type="range"] {
+      width: 100%;
+      accent-color: #4cd4a9;
+    }
+
+    /* ===== RESULTADOS ===== */
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+      padding: 1rem;
+      transition: transform 0.3s;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    .card img {
+      width: 100%;
+      border-radius: 12px;
+      height: 160px;
+      object-fit: cover;
+    }
+
+    .card h4 {
+      margin: 0.8rem 0 0.3rem;
+      color: #1e2a78;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    @media (max-width: 600px) {
+      .filters {
+        flex-direction: column;
+      }
+      header {
+        font-size: 1.4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    🌈 Pictoamigos (Creado por Jennifer Prado) - Buscador y Filtros Interactivos
+  </header>
+
+  <main>
+    <!-- BUSCADOR -->
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="🔍 Buscar productos o servicios..." aria-label="Buscar productos o servicios" />
+      <button id="searchButton">Buscar</button>
+    </div>
+    <div id="suggestions" class="suggestions" style="display: none;"></div>
+
+    <!-- FILTROS -->
+    <section class="filters">
+      <div class="filter-group">
+        <h3>Categoría</h3>
+        <label><input type="radio" name="category" class="filter-category" value="todos" checked> Todos</label>
+        <label><input type="radio" name="category" class="filter-category" value="libro"> Libros ilustrativos</label>
+        <label><input type="radio" name="category" class="filter-category" value="servicio"> Servicios de diseño</label>
+        <label><input type="radio" name="category" class="filter-category" value="taller"> Talleres infantiles</label>
+      </div>
+
+      <div class="filter-group">
+        <h3>Precio</h3>
+        <input type="range" id="priceRange" min="5" max="100" value="50" />
+        <p>Hasta: $<span id="priceValue">50</span></p>
+      </div>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section class="results" id="results"></section>
+  </main>
+
+  <script>
+    // ===== DATOS =====
+    const productos = [
+      {nombre: "Libro ilustrativo Pictoamigos", categoria: "libro", precio: 25, img: "https://i.postimg.cc/yxB3FSMX/libro-ilustrativo.jpg"},
+      {nombre: "Servicio de identidad visual", categoria: "servicio", precio: 80, img: "https://i.postimg.cc/sDgvsyy0/identidad-visual.jpg"},
+      {nombre: "Diseño de pictogramas personalizados", categoria: "servicio", precio: 60, img: "https://i.postimg.cc/G2jmngf2/diseno-de-pictogramas.jpg"},
+      {nombre: "Taller infantil creativo", categoria: "taller", precio: 30, img: "https://i.postimg.cc/fTPTs98k/taller-infantil-creativo.jpg"},
+      {nombre: "Guía digital para padres", categoria: "libro", precio: 15, img: "https://i.postimg.cc/yxbB7Myx/guia-digital-para-padres.png"},
+    ];
+
+    // ===== ELEMENTOS =====
+    const searchInput = document.getElementById("searchInput");
+    const suggestionsBox = document.getElementById("suggestions");
+    const resultsContainer = document.getElementById("results");
+    const priceRange = document.getElementById("priceRange");
+    const priceValue = document.getElementById("priceValue");
+    const categories = document.querySelectorAll(".filter-category");
+
+    // ===== RENDER INICIAL =====
+    renderResults(productos);
+
+    document.getElementById("searchButton").addEventListener("click", filterResults);
+    searchInput.addEventListener("input", showSuggestions);
+    priceRange.addEventListener("input", () => {
+      priceValue.textContent = priceRange.value;
+      filterResults();
+    });
+    categories.forEach(cat => cat.addEventListener("change", filterResults));
+
+    function renderResults(items) {
+      resultsContainer.innerHTML = items.length
+        ? items.map(item => `
+          <div class="card">
+            <img src="${item.img}" alt="${item.nombre}">
+            <h4>${item.nombre}</h4>
+            <p>Categoría: ${item.categoria}</p>
+            <p>Precio: $${item.precio}</p>
+          </div>
+        `).join("")
+        : `<p style="text-align:center; color:#e11d48; font-weight:600;">No se encontraron resultados.</p>`;
+    }
+
+    function filterResults() {
+      const query = searchInput.value.toLowerCase();
+      const selectedCategory = document.querySelector(".filter-category:checked").value;
+      const maxPrice = parseInt(priceRange.value);
+
+      const filtered = productos.filter(p => {
+        const matchQuery = p.nombre.toLowerCase().includes(query);
+        const matchCategory = selectedCategory === "todos" ? true : p.categoria === selectedCategory;
+        const matchPrice = p.precio <= maxPrice;
+        return matchQuery && matchCategory && matchPrice;
+      });
+
+      renderResults(filtered);
+      suggestionsBox.style.display = "none";
+    }
+
+    function showSuggestions() {
+      const inputVal = searchInput.value.toLowerCase();
+      if (!inputVal) {
+        suggestionsBox.style.display = "none";
+        return;
+      }
+
+      const matches = productos.filter(p => p.nombre.toLowerCase().includes(inputVal));
+      if (matches.length === 0) {
+        suggestionsBox.style.display = "none";
+        return;
+      }
+
+      suggestionsBox.innerHTML = matches.map(m => `
+        <div class="suggestion">${m.nombre}</div>
+      `).join("");
+      suggestionsBox.style.display = "block";
+
+      document.querySelectorAll(".suggestion").forEach(sug => {
+        sug.addEventListener("click", () => {
+          searchInput.value = sug.textContent;
+          suggestionsBox.style.display = "none";
+          filterResults();
+        });
+      });
+    }
+  </script>
+</body>
+</html>
